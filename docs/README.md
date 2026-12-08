@@ -1,0 +1,37 @@
+# Design docs
+
+| Doc | Status |
+| --- | --- |
+| [configuration-management.md](configuration-management.md) | Current (v1). How the configuration is changed, tested and deployed |
+| [service-layer.md](service-layer.md) | Stub. Requirements for services; full design to come |
+| [upgrades.md](upgrades.md) | Backlog. Additions that are worth it, but not needed for v1 |
+| [history/2026-12-07-system-architecture.md](history/2026-12-07-system-architecture.md) | Superseded. The first full architecture |
+
+These docs were first written as Claude Docs, then copied here so the design history stays with the code. From now on, change them in pull requests like any other file.
+
+## Decision log
+
+Newest last. Each entry: what was decided, and why.
+
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-12-07 | Move cuttlefish from Arch + Nix/system-manager to full NixOS | One flake for the whole machine: kernel, NVIDIA driver and CUDA pinned together, atomic upgrades with boot-menu rollback, service isolation without containers |
+| 2026-12-07 | No containers | Owner preference. Isolation comes from systemd sandboxing and dedicated users |
+| 2026-12-07 | Clean install, no migration plan | Simpler than migrating Arch in place |
+| 2026-12-08 | Write docs as a stateless description of the goal, in simplified technical English | Owner preference |
+| 2026-12-08 | GitOps: all changes to the machine through git | Reproducible, reviewable, visible history |
+| 2026-12-08 | Drop the "app" layer; every change goes through the same commit path and auto-merges after CI | Claude can change anything through commits anyway (option B); separate approval paths added complexity for little gain. Trust layers for other agents are a later concern |
+| 2026-12-08 | Dirty state (local edits, runtime changes) is out of scope for v1 | Keep v1 small |
+| 2026-12-08 | Deploy before merge ("deploy-then-merge") | `main` is always the live configuration; a failed deploy never reaches `main`, and the failure shows on the pull request that caused it |
+| 2026-12-08 | Public repository, locked down: only collaborators open pull requests and issues | The whole system, including failures, stays visible |
+| 2026-12-08 | Push deploys with deploy-rs from GitHub-hosted runners, not a self-hosted runner or comin | Nothing to manage on the device; magic rollback built in; no self-hosted runner on a public repo; the deployer cannot break itself |
+| 2026-12-08 | GitHub runners reach cuttlefish through Tailscale workload identity federation and Tailscale SSH | No long-lived secret or SSH key in GitHub |
+| 2026-12-08 | Merge queue with build concurrency 1, in a free organization (`cephalo-net`) | Several pull requests cannot compete for the machine; each trial tests the exact commit that becomes `main`. Merge queues need an organization-owned repo |
+| 2026-12-08 | Services need durable state and automatic restart; no staging VM | A restart during a trial then costs seconds and loses nothing |
+| 2026-12-08 | One apply step: switch, or reboot when initrd/kernel/kernel-modules change | Same rule as NixOS `system.autoUpgrade` with `allowReboot`; all changes take the same path |
+| 2026-12-08 | Reboot changes use a one-time systemd-boot entry, with `panic=10` and the hardware watchdog | A kernel that does not boot falls back to the previous generation without the console |
+| 2026-12-08 | A dedicated `deploy` user; local users have no sudo | Only CI can activate a system; emergency access is root through Tailscale SSH in check mode |
+| 2026-12-08 | Non-essential parts moved to [upgrades.md](upgrades.md) | Keep v1 to what is needed |
+| 2026-12-08 | No deploy-rs `deployChecks` | They embed the system path, so they would build the whole system, CUDA included, on GitHub's runners |
+| 2026-12-08 | `DEPLOY_ENABLED` repository variable | Until cuttlefish runs NixOS, `trial` and `deploy` are skipped so pull requests can merge |
+| 2026-12-08 | Auto-merge is turned on with the author's token (`open-pr` skill), not by a workflow | Auto-merge turned on by the github-actions bot never put a pull request into the merge queue |
