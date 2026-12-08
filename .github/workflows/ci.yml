@@ -27,11 +27,12 @@ jobs:
           extra_nix_config: |
             system-features = nixos-test benchmark big-parallel kvm
 
-      - name: nix flake check (evaluation, deploy schema, VM lockout test)
+      - name: nix flake check (evaluation, VM lockout test)
         run: nix flake check -L
 
   trial:
-    if: github.event_name == 'merge_group'
+    # Skipped (counts as passing) until cuttlefish runs NixOS: set DEPLOY_ENABLED=true then.
+    if: github.event_name == 'merge_group' && vars.DEPLOY_ENABLED == 'true'
     needs: check
     runs-on: ubuntu-latest
     environment: cuttlefish
