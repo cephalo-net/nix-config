@@ -4,7 +4,10 @@
 pkgs.testers.runNixOSTest {
   name = "cuttlefish-lockout";
 
-  node.specialArgs = { inherit self; };
+  node.specialArgs = {
+    inherit self;
+    inherit (self) inputs;
+  };
   node.pkgsReadOnly = false; # modules/base.nix sets nixpkgs.config.allowUnfree
 
   nodes.machine =
@@ -38,6 +41,12 @@ pkgs.testers.runNixOSTest {
     with subtest("Ollama answers"):
         machine.wait_for_unit("ollama.service")
         machine.wait_until_succeeds("curl -sf http://127.0.0.1:11434/api/version", timeout=60)
+
+    with subtest("peter's environment and the remote control service are installed"):
+        machine.wait_for_unit("home-manager-peter.service")
+        machine.succeed("test -x /etc/profiles/per-user/peter/bin/claude")
+        machine.succeed("test -f /home/peter/.config/systemd/user/claude-remote-control.service")
+        machine.succeed("test -f /etc/ld-nix.so.2 || test -e /lib64/ld-linux-x86-64.so.2")
 
     with subtest("No failed units"):
         machine.succeed("test -z \"$(systemctl --failed --no-legend --plain)\"")

@@ -65,7 +65,7 @@ Back up to another machine on the tailnet:
 
 - `~/Projects`, `~/pitch_sim`, `~/EveryMind`, `~/ml`, `~/duo-stock-watch`
 - `~/openclaw-local/state`
-- `~/.claude`, `~/.config/gh`, `~/.ssh`
+- `~/.claude`, `~/.claude.json` (logins and folder trust), `~/.config/gh`, `~/.ssh`
 - Optional: `~/.ollama/models` (11 GB; can be downloaded again)
 
 ## 5. Install
@@ -96,7 +96,11 @@ Back up to another machine on the tailnet:
 
 5. Turn on deploys: `gh variable set DEPLOY_ENABLED --repo cephalo-net/nix-config --body true`.
    Until then, the trial and deploy jobs are skipped.
-6. Run the `health` workflow by hand. Then restore the backups.
+6. Run the `health` workflow by hand. Then restore the backups, including `~/.claude`
+   and `~/.claude.json`.
+7. Remote control: the `claude-remote-control` user service starts at boot in `~/Projects`.
+   If the Claude login was not restored, log in once: `cd ~/Projects && claude`, then `/login`,
+   then `systemctl --user restart claude-remote-control`.
 
 ## 6. First tests on the real machine
 
