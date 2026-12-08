@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One-time GitHub settings for the config repository. Run as a repository admin:
-#   scripts/github-setup.sh <org>/<repo>
+#   scripts/github-setup.sh cephalo-net/nix-config
 # Idempotent except the ruleset: it updates the ruleset named "main" if it exists.
 set -euo pipefail
-REPO="${1:?usage: github-setup.sh <org>/<repo>}"
+REPO="${1:?usage: github-setup.sh cephalo-net/nix-config}"
 
 echo "Merge settings: squash only, auto-merge on, delete merged branches"
 gh api -X PATCH "repos/${REPO}" \
@@ -73,6 +73,6 @@ cat <<'EOF'
 Done. Set these by hand (no API, or values come from Tailscale):
   - Settings > General > Features: pull request creation and issue creation: collaborators only
   - Environment variables (after the Tailscale federated identity exists):
-      gh variable set TS_CLIENT_ID --env cuttlefish --repo <org>/<repo> --body <client id>
-      gh variable set TS_AUDIENCE  --env cuttlefish --repo <org>/<repo> --body <audience>
+      gh variable set TS_CLIENT_ID --env cuttlefish --repo cephalo-net/nix-config --body <client id>
+      gh variable set TS_AUDIENCE  --env cuttlefish --repo cephalo-net/nix-config --body <audience>
 EOF

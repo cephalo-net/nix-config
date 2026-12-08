@@ -8,7 +8,7 @@ One-time steps for the cuttlefish configuration. The design is in the
 1. Create a free GitHub organization (the website only; the API cannot create one).
    Merge queues need an organization-owned repository.
 2. Create a public repository in it, and push this repo to `main`.
-3. Run `scripts/github-setup.sh <org>/<repo>`. It sets the merge options, the
+3. Run `scripts/github-setup.sh cephalo-net/nix-config`. It sets the merge options, the
    fork approval policy, the `cuttlefish` environment and the ruleset on `main`
    (pull requests only, required checks `check` and `trial`, merge queue with one
    entry at a time).
@@ -45,7 +45,7 @@ Then create a federated identity for GitHub Actions (admin console > Settings >
 Trust credentials):
 
 - Scope: `auth_keys`, tag `tag:ci`
-- Subject: `repo:<org>/<repo>:environment:cuttlefish`
+- Subject: `repo:cephalo-net/nix-config:environment:cuttlefish`
 
 Put its client ID and audience in the `TS_CLIENT_ID` and `TS_AUDIENCE`
 environment variables (see `scripts/github-setup.sh`). Neither is secret.
@@ -75,8 +75,8 @@ Back up to another machine on the tailnet:
 
    ```sh
    sudo nix --extra-experimental-features 'nix-command flakes' run github:nix-community/disko -- \
-     --mode destroy,format,mount --flake github:<org>/<repo>#cuttlefish
-   sudo nixos-install --no-root-passwd --flake github:<org>/<repo>#cuttlefish \
+     --mode destroy,format,mount --flake github:cephalo-net/nix-config#cuttlefish
+   sudo nixos-install --no-root-passwd --flake github:cephalo-net/nix-config#cuttlefish \
      --option extra-substituters https://cache.nixos-cuda.org \
      --option extra-trusted-public-keys cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=
    ```
