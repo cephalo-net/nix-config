@@ -24,7 +24,8 @@ changing the pipeline.
 ## Layout
 
 - `hosts/cuttlefish/`: hardware, disk (disko), boot (systemd-boot, panic=10, watchdog)
-- `modules/`: base, access (users, sudo, Tailscale SSH), gpu, ollama
+- `modules/`: base, access (users, sudo, Tailscale SSH), gpu, ollama, user (home-manager)
+- `home/peter.nix`: peter's tools and user services, including Claude Code remote control
 - `scripts/apply.sh`: switch, or one-time boot when initrd/kernel/kernel-modules change
 - `scripts/health.sh`: health check over the tailnet
 - `scripts/github-setup.sh`: one-time repository settings

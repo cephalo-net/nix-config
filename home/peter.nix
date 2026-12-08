@@ -1,0 +1,84 @@
+# peter's tools, settings and user services. Changes go through pull requests
+# like the rest of the machine.
+{ pkgs, pkgs-unstable, ... }:
+let
+  claude-code = pkgs-unstable.claude-code;
+in
+{
+  home.stateVersion = "26.11";
+
+  home.packages = with pkgs; [
+    claude-code
+    curl
+    fd
+    file
+    htop
+    jq
+    nvd
+    ripgrep
+    tree
+    unzip
+  ];
+
+  programs.bash = {
+    enable = true;
+    shellAliases = {
+      ls = "ls --color=auto";
+      grep = "grep --color=auto";
+    };
+  };
+
+  programs.git = {
+    enable = true;
+    settings.user = {
+      name = "nikopoulospet";
+      email = "25710547+nikopoulospet@users.noreply.github.com";
+    };
+  };
+
+  # The GitHub token lives in ~/.config/gh/hosts.yml (state, not Nix).
+  # gh is also git's credential helper, so git over HTTPS uses the same token.
+  programs.gh = {
+    enable = true;
+    settings.git_protocol = "https";
+    gitCredentialHelper.enable = true;
+  };
+
+  programs.direnv = {
+    enable = true;
+    nix-direnv.enable = true;
+  };
+
+  programs.tmux = {
+    enable = true;
+    extraConfig = builtins.readFile ./tmux/tmux.conf;
+  };
+  xdg.configFile."tmux/host-color.sh" = {
+    source = ./tmux/host-color.sh;
+    executable = true;
+  };
+
+  # Remote control: start at boot (linger is on for peter) and restart on failure.
+  # It runs in ~/Projects: Claude Code never saves trust for a home directory,
+  # so a service cannot start there. Sessions can still work in any directory.
+  systemd.user.services.claude-remote-control = {
+    Unit = {
+      Description = "Claude Code remote control";
+      After = [ "network-online.target" ];
+    };
+    Service = {
+      WorkingDirectory = "%h/Projects";
+      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p %h/Projects";
+      ExecStart = "${claude-code}/bin/claude remote-control --name cuttlefish";
+      Environment = [
+        # Nix updates Claude Code through flake.lock pull requests.
+        "DISABLE_AUTOUPDATER=1"
+        # Sessions use the user's tools.
+        "PATH=/etc/profiles/per-user/peter/bin:/run/current-system/sw/bin:/run/wrappers/bin"
+      ];
+      Restart = "always";
+      RestartSec = 10;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+}

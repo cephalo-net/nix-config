@@ -6,5 +6,6 @@
     ./access.nix
     ./gpu.nix
     ./ollama.nix
+    ./user.nix
   ];
 }

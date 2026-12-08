@@ -14,9 +14,19 @@ A deploy can restart any service at any time. Each service must survive this wit
 - **Start order.** `After=` and `Wants=` set the order, for example an agent after Ollama. Client retries cover the gap.
 - **Health endpoint.** Each service gives a check that the trial health check can call.
 
+## User environment
+
+`peter`'s tools, settings and user services are in `home/peter.nix`, through home-manager as a NixOS module (`modules/user.nix`). One generation holds the machine and the user environment.
+
+- **Claude Code** comes from nixpkgs-unstable (nixpkgs keeps up with Claude Code releases; 26.11 is one release behind). Its self-updater is off (`DISABLE_AUTOUPDATER=1`): updates come through `flake.lock` pull requests.
+- **Remote control** is the user service `claude-remote-control`: `claude remote-control --name cuttlefish`, `Restart=always`. Linger is on for `peter`, so it starts at boot without a login.
+- It runs in `~/Projects`, not `~`: Claude Code never saves trust for a home directory, so a headless start in `~` fails with "Workspace not trusted". `~/Projects` is trusted once, interactively, and the trust is kept in `~/.claude.json`. Sessions can still work in any directory.
+- **Logins are state, not Nix**: `~/.claude/.credentials.json`, `~/.claude.json`, `~/.config/gh/hosts.yml`. They are restored from backup at install, or created by one login.
+- **Other tools**: git (with gh as credential helper), gh, direnv with nix-direnv, tmux (with the per-host status color), ripgrep, fd, jq, nvd. `programs.nix-ld` lets prebuilt Linux binaries run.
+- A deploy that changes the remote-control unit restarts it. Remote sessions keep their state on disk and reconnect.
+
 ## To design later
 
-- The user environment for `peter`: Claude Code, its remote-control service, tools (home-manager)
 - Sandboxing for each service: users, `ProtectHome`, `ProtectSystem`
 - Tailnet exposure for each service
 - Secrets for each service

@@ -35,3 +35,5 @@ Newest last. Each entry: what was decided, and why.
 | 2026-12-08 | No deploy-rs `deployChecks` | They embed the system path, so they would build the whole system, CUDA included, on GitHub's runners |
 | 2026-12-08 | `DEPLOY_ENABLED` repository variable | Until cuttlefish runs NixOS, `trial` and `deploy` are skipped so pull requests can merge |
 | 2026-12-08 | Auto-merge is turned on with the author's token (`open-pr` skill), not by a workflow | Auto-merge turned on by the github-actions bot never put a pull request into the merge queue |
+| 2026-12-08 | User environment through home-manager as a NixOS module | One generation and one rollback for the machine and the user environment |
+| 2026-12-08 | Claude Code from nixpkgs-unstable, self-updater off; remote control as a user service in `~/Projects` | Updates through `flake.lock` pull requests like everything else. A home directory is never trusted, so the service cannot start in `~` |
