@@ -12,8 +12,8 @@ One-time steps for the cuttlefish configuration. The design is in the
    fork approval policy, the `cuttlefish` environment and the ruleset on `main`
    (pull requests only, required checks `check` and `trial`, merge queue with one
    entry at a time).
-4. In Settings > General > Features, set pull request creation and issue creation
-   to collaborators only.
+4. In Settings > General > Features, set issue creation to collaborators only.
+   (The script already limits pull request creation to collaborators.)
 5. Give Claude a fine-grained token for this repository: contents and pull
    requests read and write, no administration.
 
@@ -94,7 +94,9 @@ Back up to another machine on the tailnet:
    tailscale up --ssh --advertise-tags=tag:server
    ```
 
-5. Run the `health` workflow by hand. Then restore the backups.
+5. Turn on deploys: `gh variable set DEPLOY_ENABLED --repo cephalo-net/nix-config --body true`.
+   Until then, the trial and deploy jobs are skipped.
+6. Run the `health` workflow by hand. Then restore the backups.
 
 ## 6. First tests on the real machine
 

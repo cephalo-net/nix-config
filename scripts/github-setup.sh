@@ -8,7 +8,8 @@ REPO="${1:?usage: github-setup.sh cephalo-net/nix-config}"
 echo "Merge settings: squash only, auto-merge on, delete merged branches"
 gh api -X PATCH "repos/${REPO}" \
   -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
-  -F allow_auto_merge=true -F delete_branch_on_merge=true >/dev/null
+  -F allow_auto_merge=true -F delete_branch_on_merge=true \
+  -f pull_request_creation_policy=collaborators_only >/dev/null
 
 echo "Actions: approval for all outside collaborators"
 gh api -X PUT "repos/${REPO}/actions/permissions/fork-pr-contributor-approval" \
@@ -36,7 +37,9 @@ ruleset=$(
         "dismiss_stale_reviews_on_push": false,
         "require_code_owner_review": false,
         "require_last_push_approval": false,
-        "required_review_thread_resolution": false
+        "required_review_thread_resolution": false,
+        "require_extra_approval_for_unattributed_changes": false,
+        "allowed_merge_methods": ["squash"]
       }
     },
     {
@@ -71,7 +74,7 @@ fi
 
 cat <<'EOF'
 Done. Set these by hand (no API, or values come from Tailscale):
-  - Settings > General > Features: pull request creation and issue creation: collaborators only
+  - Settings > General > Features: issue creation: collaborators only (pull requests are set above)
   - Environment variables (after the Tailscale federated identity exists):
       gh variable set TS_CLIENT_ID --env cuttlefish --repo cephalo-net/nix-config --body <client id>
       gh variable set TS_AUDIENCE  --env cuttlefish --repo cephalo-net/nix-config --body <audience>
