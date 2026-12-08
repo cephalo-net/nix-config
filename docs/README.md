@@ -37,3 +37,4 @@ Newest last. Each entry: what was decided, and why.
 | 2026-12-08 | Auto-merge is turned on with the author's token (`open-pr` skill), not by a workflow | Auto-merge turned on by the github-actions bot never put a pull request into the merge queue |
 | 2026-12-08 | User environment through home-manager as a NixOS module | One generation and one rollback for the machine and the user environment |
 | 2026-12-08 | Claude Code from nixpkgs-unstable, self-updater off; remote control as a user service in `~/Projects` | Updates through `flake.lock` pull requests like everything else. A home directory is never trusted, so the service cannot start in `~` |
+| 2026-12-08 | Skills live in `.agents/skills/`, with symlinks in `.claude/skills/` | The SKILL.md format is shared across agents, but each tool looks in its own folder. Claude Code follows the symlink (tested) |

@@ -18,7 +18,7 @@ Every change to cuttlefish goes through a pull request. A pull request merges on
 4. Open the pull request with auto-merge:
 
    ```sh
-   .claude/skills/open-pr/open-pr.sh --title "<what changed>" --body "<why, and how it was tested>"
+   .agents/skills/open-pr/open-pr.sh --title "<what changed>" --body "<why, and how it was tested>"
    ```
 
    Arguments go to `gh pr create`. The script prints the pull request URL, then turns on auto-merge (squash).
