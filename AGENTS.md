@@ -1,0 +1,40 @@
+# cuttlefish config
+
+NixOS configuration for cuttlefish. GitHub Actions deploys it with deploy-rs.
+The design is in [docs/](docs/README.md); read
+[docs/configuration-management.md](docs/configuration-management.md) before
+changing the pipeline.
+
+## Rules
+
+- Change the machine only through pull requests to this repository. Do not run
+  `nixos-rebuild switch` or `test` on cuttlefish; local users have no sudo.
+- Open every pull request with the `open-pr` skill
+  ([.claude/skills/open-pr/SKILL.md](.claude/skills/open-pr/SKILL.md)). It turns
+  on auto-merge, so the pull request joins the merge queue when `check` passes.
+  The `trial` job then applies it to cuttlefish and runs the health check.
+- Format with `nix fmt -- $(git ls-files '*.nix')`. Before a push, run
+  `nix flake check --no-build` and
+  `nix eval --raw .#nixosConfigurations.cuttlefish.config.system.build.toplevel.drvPath`.
+- Never put a secret in a `.nix` file. This repository is public.
+- Services bind to 127.0.0.1. The firewall trusts only `tailscale0`.
+- A design change also updates the docs in `docs/`, in the same pull request.
+  Record decisions in the decision log in `docs/README.md`.
+
+## Layout
+
+- `hosts/cuttlefish/`: hardware, disk (disko), boot (systemd-boot, panic=10, watchdog)
+- `modules/`: base, access (users, sudo, Tailscale SSH), gpu, ollama
+- `scripts/apply.sh`: switch, or one-time boot when initrd/kernel/kernel-modules change
+- `scripts/health.sh`: health check over the tailnet
+- `scripts/github-setup.sh`: one-time repository settings
+- `tests/lockout.nix`: VM test run by `check`
+- `.github/workflows/`: ci (check, trial), deploy, health
+- `.claude/skills/open-pr/`: open a pull request with auto-merge on
+- `docs/`: design docs and decision log
+- `SETUP.md`: manual setup and install steps
+
+## Logs and status on cuttlefish
+
+- `journalctl -u <unit>` (peter is in systemd-journal)
+- `nixos-version --configuration-revision` shows the deployed commit
