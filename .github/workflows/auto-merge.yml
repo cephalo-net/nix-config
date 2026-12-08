@@ -15,7 +15,9 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
-      - run: gh pr merge --auto "$PR_URL"
+      # --squash: without it, auto-merge defaults to "merge", which this repository
+      # does not allow, and the pull request never joins the queue.
+      - run: gh pr merge --auto --squash "$PR_URL"
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
