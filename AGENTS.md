@@ -10,7 +10,7 @@ changing the pipeline.
 - Change the machine only through pull requests to this repository. Do not run
   `nixos-rebuild switch` or `test` on cuttlefish; local users have no sudo.
 - Open every pull request with the `open-pr` skill
-  ([.claude/skills/open-pr/SKILL.md](.claude/skills/open-pr/SKILL.md)). It turns
+  ([.agents/skills/open-pr/SKILL.md](.agents/skills/open-pr/SKILL.md)). It turns
   on auto-merge, so the pull request joins the merge queue when `check` passes.
   The `trial` job then applies it to cuttlefish and runs the health check.
 - Format with `nix fmt -- $(git ls-files '*.nix')`. Before a push, run
@@ -31,7 +31,8 @@ changing the pipeline.
 - `scripts/github-setup.sh`: one-time repository settings
 - `tests/lockout.nix`: VM test run by `check`
 - `.github/workflows/`: ci (check, trial), deploy, health
-- `.claude/skills/open-pr/`: open a pull request with auto-merge on
+- `.agents/skills/open-pr/`: open a pull request with auto-merge on. Skills live in
+  `.agents/skills/` (any agent); `.claude/skills/` holds symlinks so Claude Code finds them
 - `docs/`: design docs and decision log
 - `SETUP.md`: manual setup and install steps
 
