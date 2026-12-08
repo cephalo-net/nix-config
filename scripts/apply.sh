@@ -1,0 +1,119 @@
+# apply: put a configuration on cuttlefish. Used by the trial, by the deploy
+# after a merge, and to return to main after a failed trial.
+#
+#   apply run <flake-dir>      build on cuttlefish, then switch or reboot
+#   apply confirm              after a passing health check: make a rebooted build permanent
+#   apply revert <main-dir>    after a failing health check: return to main
+#
+# The switch-or-reboot rule is the one the NixOS system.autoUpgrade module uses
+# with allowReboot: compare initrd, kernel and kernel-modules with the booted system.
+#
+# State between the subcommands is kept in $APPLY_STATE (default ./.apply-state).
+
+HOST="${DEPLOY_HOST:-cuttlefish}"
+TARGET="deploy@${HOST}"
+STATE="${APPLY_STATE:-./.apply-state}"
+REBOOT_WAIT="${REBOOT_WAIT:-600}"
+PROFILE=/nix/var/nix/profiles/system
+
+ssh_() {
+  ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "$TARGET" "$@"
+}
+
+generation() {
+  # /nix/var/nix/profiles/system -> system-42-link -> 42
+  ssh_ readlink "$PROFILE" | sed -E 's/^system-([0-9]+)-link$/\1/'
+}
+
+deploy_() {
+  local flake="$1"
+  shift
+  deploy --skip-checks --hostname "$HOST" "$@" "${flake}#cuttlefish"
+}
+
+wait_for_host() {
+  local deadline=$((SECONDS + REBOOT_WAIT))
+  sleep 30
+  until ssh_ true 2>/dev/null; do
+    if ((SECONDS > deadline)); then
+      echo "cuttlefish is not back after ${REBOOT_WAIT}s" >&2
+      return 1
+    fi
+    sleep 10
+  done
+}
+
+run() {
+  local flake="${1:?flake dir}"
+  local drv out booted new current_gen new_gen
+
+  drv=$(nix eval --raw "${flake}#nixosConfigurations.cuttlefish.config.system.build.toplevel.drvPath")
+  echo "Building ${drv} on ${HOST}"
+  nix copy --derivation --to "ssh-ng://${TARGET}" "$drv"
+  out=$(ssh_ nix-store --realise "$drv" | tail -n 1)
+
+  booted=$(ssh_ readlink /run/booted-system/{initrd,kernel,kernel-modules})
+  new=$(ssh_ readlink "${out}"/{initrd,kernel,kernel-modules})
+
+  if [[ "$booted" == "$new" ]]; then
+    echo "No boot change: switch with deploy-rs (autoRollback, magicRollback)"
+    deploy_ "$flake"
+    echo "mode=switch" >"$STATE"
+    return 0
+  fi
+
+  echo "Boot change: one-time boot into the new build"
+  current_gen=$(generation)
+  deploy_ "$flake" --boot
+  new_gen=$(generation)
+  printf 'mode=reboot\ncurrent_gen=%s\nnew_gen=%s\nout=%s\n' \
+    "$current_gen" "$new_gen" "$out" >"$STATE"
+
+  # The current generation stays the default; only the next boot uses the new one.
+  ssh_ sudo bootctl set-default "nixos-generation-${current_gen}.conf"
+  ssh_ sudo bootctl set-oneshot "nixos-generation-${new_gen}.conf"
+  ssh_ sudo systemctl reboot || true
+  wait_for_host
+
+  if [[ "$(ssh_ readlink -f /run/booted-system)" != "$out" ]]; then
+    echo "The boot fell back to the previous generation" >&2
+    return 1
+  fi
+}
+
+confirm() {
+  # shellcheck disable=SC1090
+  source "$STATE"
+  if [[ "${mode:-}" == "reboot" ]]; then
+    ssh_ sudo bootctl set-default "nixos-generation-${new_gen}.conf"
+    echo "Generation ${new_gen} is now the boot default"
+  fi
+}
+
+revert() {
+  local main_flake="${1:?main dir}"
+  # shellcheck disable=SC1090
+  [[ -f "$STATE" ]] && source "$STATE"
+  if [[ "${mode:-}" == "reboot" ]]; then
+    echo "Returning to generation ${current_gen} with a reboot"
+    ssh_ sudo nix-env -p "$PROFILE" --switch-generation "$current_gen"
+    ssh_ sudo bootctl set-default "nixos-generation-${current_gen}.conf"
+    ssh_ sudo systemctl reboot || true
+    wait_for_host
+  else
+    echo "Returning to main with deploy-rs"
+    deploy_ "$main_flake"
+  fi
+}
+
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  run) run "$@" ;;
+  confirm) confirm ;;
+  revert) revert "$@" ;;
+  *)
+    echo "usage: apply run <flake-dir> | confirm | revert <main-dir>" >&2
+    exit 2
+    ;;
+esac

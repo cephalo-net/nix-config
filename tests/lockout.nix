@@ -1,0 +1,45 @@
+# Boots the cuttlefish configuration (without the GPU) in a VM and checks the
+# things that would lock us out or break deploys.
+{ pkgs, self }:
+pkgs.testers.runNixOSTest {
+  name = "cuttlefish-lockout";
+
+  node.specialArgs = { inherit self; };
+  node.pkgsReadOnly = false; # modules/base.nix sets nixpkgs.config.allowUnfree
+
+  nodes.machine =
+    { ... }:
+    {
+      imports = [ ../modules ];
+      cuttlefish.gpu.enable = false;
+      networking.hostName = "cuttlefish";
+      system.stateVersion = "26.11";
+      # root's password file does not exist in the VM, so root stays locked. That is fine here.
+      virtualisation.memorySize = 2048;
+    };
+
+  testScript = ''
+    machine.wait_for_unit("multi-user.target")
+
+    with subtest("Tailscale runs and the firewall trusts tailscale0"):
+        machine.wait_for_unit("tailscaled.service")
+        machine.succeed("iptables -S nixos-fw | grep -- '-i tailscale0 -j nixos-fw-accept'")
+
+    with subtest("No sshd on the LAN"):
+        machine.fail("systemctl is-active sshd.service")
+
+    with subtest("Only deploy can become root"):
+        machine.succeed("su deploy -s /bin/sh -c 'sudo -n true'")
+        machine.fail("su peter -s /bin/sh -c 'sudo -n true'")
+
+    with subtest("deploy is a trusted Nix user"):
+        machine.succeed("nix config show | grep '^trusted-users' | grep -w deploy")
+
+    with subtest("Ollama answers"):
+        machine.wait_for_unit("ollama.service")
+        machine.wait_until_succeeds("curl -sf http://127.0.0.1:11434/api/version", timeout=60)
+
+    with subtest("No failed units"):
+        machine.succeed("test -z \"$(systemctl --failed --no-legend --plain)\"")
+  '';
+}

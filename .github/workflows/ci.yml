@@ -1,0 +1,74 @@
+# check: on every pull request and every merge queue branch.
+# trial: only on merge queue branches, only after check passes.
+name: ci
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM for the VM test
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+
+      - name: nix flake check (evaluation, deploy schema, VM lockout test)
+        run: nix flake check -L
+
+  trial:
+    if: github.event_name == 'merge_group'
+    needs: check
+    runs-on: ubuntu-latest
+    environment: cuttlefish
+    concurrency:
+      group: cuttlefish-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # Tailscale workload identity federation
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out main, to return to it if the trial fails
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+
+      - uses: cachix/install-nix-action@v31
+
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:ci
+
+      - name: Apply the queue branch (switch, or one-time reboot)
+        id: apply
+        run: nix run .#apply -- run .
+
+      - name: Health check
+        id: health
+        run: nix run .#health
+
+      - name: Make a rebooted build permanent
+        run: nix run .#apply -- confirm
+
+      - name: Return to main
+        if: failure()
+        run: nix run .#apply -- revert ./main

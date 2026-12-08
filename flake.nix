@@ -1,0 +1,87 @@
+{
+  description = "cuttlefish: NixOS configuration, deployed from GitHub Actions with deploy-rs";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    deploy-rs = {
+      url = "github:serokell/deploy-rs";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      deploy-rs,
+      disko,
+      ...
+    }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      deployPkg = deploy-rs.packages.${system}.default;
+    in
+    {
+      nixosConfigurations.cuttlefish = nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = { inherit self; };
+        modules = [
+          disko.nixosModules.disko
+          ./hosts/cuttlefish
+        ];
+      };
+
+      # deploy-rs: CI connects as `deploy` over Tailscale SSH and activates as root.
+      deploy.nodes.cuttlefish = {
+        hostname = "cuttlefish";
+        sshUser = "deploy";
+        sshOpts = [
+          "-o"
+          "StrictHostKeyChecking=accept-new"
+        ];
+        remoteBuild = true; # cuttlefish builds; GitHub only evaluates
+        autoRollback = true;
+        magicRollback = true;
+        confirmTimeout = 60;
+        profiles.system = {
+          user = "root";
+          path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.cuttlefish;
+        };
+      };
+
+      checks.${system} = {
+        # No deploy-rs deployChecks: both of its checks embed the system path,
+        # so they would build the whole system (CUDA included) on the GitHub
+        # runner. deploy-rs validates the deploy definition when it deploys.
+        lockout = import ./tests/lockout.nix { inherit pkgs self; };
+      };
+
+      packages.${system} = {
+        apply = pkgs.writeShellApplication {
+          name = "apply";
+          runtimeInputs = [
+            deployPkg
+            pkgs.openssh
+            pkgs.coreutils
+            pkgs.gnused
+          ];
+          text = builtins.readFile ./scripts/apply.sh;
+        };
+        health = pkgs.writeShellApplication {
+          name = "health";
+          runtimeInputs = [
+            pkgs.openssh
+            pkgs.coreutils
+          ];
+          text = builtins.readFile ./scripts/health.sh;
+        };
+      };
+
+      formatter.${system} = pkgs.nixfmt;
+    };
+}
