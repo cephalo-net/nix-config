@@ -19,36 +19,19 @@ One-time steps for the cuttlefish configuration. The design is in the
 
 ## 2. Tailscale
 
-Add these to the tailnet policy file. Add them to what is there; do not replace it.
+Done through the Tailscale API on 2026-12-10:
 
-```jsonc
-{
-  "tagOwners": {
-    "tag:ci": ["autogroup:admin"],
-    "tag:server": ["autogroup:admin"]
-  },
-  "grants": [
-    // CI reaches only SSH on the server.
-    { "src": ["tag:ci"], "dst": ["tag:server"], "ip": ["tcp:22"] }
-  ],
-  "ssh": [
-    // Deploys: CI logs in as deploy.
-    { "action": "accept", "src": ["tag:ci"], "dst": ["tag:server"], "users": ["deploy"] },
-    // You: peter for daily work, root for emergencies. check = sign in again.
-    { "action": "accept", "src": ["autogroup:member"], "dst": ["tag:server"], "users": ["peter"] },
-    { "action": "check", "src": ["autogroup:member"], "dst": ["tag:server"], "users": ["root"] }
-  ]
-}
-```
-
-Then create a federated identity for GitHub Actions (admin console > Settings >
-Trust credentials):
-
-- Scope: `auth_keys`, tag `tag:ci`
-- Subject: `repo:cephalo-net/nix-config:environment:cuttlefish`
-
-Put its client ID and audience in the `TS_CLIENT_ID` and `TS_AUDIENCE`
-environment variables (see `scripts/github-setup.sh`). Neither is secret.
+- The tailnet policy has `tag:server` and `tag:ci`; CI (`tag:ci`) reaches only port 22 on
+  `tag:server`; SSH rules: `tag:ci` → `deploy` (accept), your devices → `peter` (accept)
+  and `root` (check). The policy's `tests` and `sshTests` check this on every save.
+- A federated identity for GitHub Actions: scope `auth_keys`, tag `tag:ci`, issuer
+  `https://token.actions.githubusercontent.com`, subject
+  `repo:cephalo-net@366714953/nix-config@1489063321:environment:cuttlefish`.
+  This repository uses GitHub's immutable subject format (owner and repo IDs), so the
+  `repo:cephalo-net/nix-config:...` form would not match.
+- Its client ID and audience are in the `TS_CLIENT_ID` and `TS_AUDIENCE` variables of the
+  `cuttlefish` environment. Neither is secret.
+- A one-time, pre-approved auth key tagged `tag:server`, for the install (expires 2026-12-17).
 
 ## 3. Firmware (at the machine)
 
@@ -88,11 +71,14 @@ Back up to another machine on the tailnet:
    mkpasswd | sudo install -m 600 /dev/stdin /mnt/var/lib/secrets/root-password-hash
    ```
 
-4. Reboot. Log in as root at the console and join the tailnet:
+4. Write the one-time Tailscale auth key, so cuttlefish joins the tailnet on first boot
+   by itself (paste the key when asked):
 
    ```sh
-   tailscale up --ssh --advertise-tags=tag:server
+   read -rsp 'auth key: ' k; echo "$k" | sudo install -m 600 /dev/stdin /mnt/var/lib/secrets/tailscale-authkey
    ```
+
+   Reboot. cuttlefish joins as `tag:server`; no console login is needed.
 
 5. Turn on deploys: `gh variable set DEPLOY_ENABLED --repo cephalo-net/nix-config --body true`.
    Until then, the trial and deploy jobs are skipped.

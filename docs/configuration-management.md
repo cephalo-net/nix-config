@@ -148,9 +148,10 @@ Each deploy job joins the tailnet as a temporary node. It uses a short-lived Git
 
 1. **Tags.** In the tailnet policy file, add `tag:ci` and `tag:server` to `tagOwners`, owned by `autogroup:admin`. Tag cuttlefish as `tag:server`. Tagged nodes do not expire.
 2. **Network access.** Add a grant: `tag:ci` can reach `tag:server` on port 22 only. `tag:ci` gets no other access in the tailnet.
-3. **SSH access.** Add a Tailscale SSH rule: action `accept` (not `check`), source `tag:ci`, destination `tag:server`, user `deploy`. Add a second rule for emergency access: action `check`, source your own user, destination `tag:server`, user `root`. On cuttlefish, set `services.tailscale.extraSetFlags = [ "--ssh" ]`.
-4. **Federated identity.** In the admin console, create a federated identity for GitHub Actions. Scope: `auth_keys`, tag `tag:ci`. Subject: `repo:cephalo-net/nix-config:environment:cuttlefish`. Thus only jobs in this repository that use the environment `cuttlefish` get a key.
-5. **Workflow.** In each deploy job, set `permissions: id-token: write` and `environment: cuttlefish`, and add the `tailscale/github-action@v4` step with the client ID and audience (environment variables `TS_CLIENT_ID`, `TS_AUDIENCE`).
+3. **First boot.** cuttlefish joins with a one-time, pre-approved auth key tagged `tag:server`, written to `/var/lib/secrets/tailscale-authkey` at install (`services.tailscale.authKeyFile`). It is not in git.
+4. **SSH access.** Add a Tailscale SSH rule: action `accept` (not `check`), source `tag:ci`, destination `tag:server`, user `deploy`. Add a second rule for emergency access: action `check`, source your own user, destination `tag:server`, user `root`. On cuttlefish, set `services.tailscale.extraSetFlags = [ "--ssh" ]`.
+5. **Federated identity.** In the admin console, create a federated identity for GitHub Actions. Scope: `auth_keys`, tag `tag:ci`. Subject: `repo:cephalo-net@366714953/nix-config@1489063321:environment:cuttlefish` (GitHub's immutable subject format, used by repositories created after July 2026). Thus only jobs in this repository that use the environment `cuttlefish` get a key.
+6. **Workflow.** In each deploy job, set `permissions: id-token: write` and `environment: cuttlefish`, and add the `tailscale/github-action@v4` step with the client ID and audience (environment variables `TS_CLIENT_ID`, `TS_AUDIENCE`).
 
 The exact policy snippet is in [SETUP.md](../SETUP.md).
 

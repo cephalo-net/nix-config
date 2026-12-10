@@ -41,6 +41,10 @@
     enable = true;
     openFirewall = true;
     extraSetFlags = [ "--ssh" ];
+    # First boot only: a one-time, pre-approved key tagged tag:server, written
+    # here at install time (not in git). Once logged in, the file is not used.
+    authKeyFile = "/var/lib/secrets/tailscale-authkey";
+    extraUpFlags = [ "--ssh" ];
   };
 
   # Tailscale SSH replaces sshd; nothing listens on the LAN.

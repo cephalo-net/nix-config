@@ -19,6 +19,8 @@ pkgs.testers.runNixOSTest {
       system.stateVersion = "26.11";
       # root's password file does not exist in the VM, so root stays locked. That is fine here.
       virtualisation.memorySize = 2048;
+      # No auth key in the VM: no automatic tailnet join.
+      services.tailscale.authKeyFile = pkgs.lib.mkForce null;
     };
 
   testScript = ''
