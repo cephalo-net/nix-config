@@ -38,3 +38,5 @@ Newest last. Each entry: what was decided, and why.
 | 2026-12-08 | User environment through home-manager as a NixOS module | One generation and one rollback for the machine and the user environment |
 | 2026-12-08 | Claude Code from nixpkgs-unstable, self-updater off; remote control as a user service in `~/Projects` | Updates through `flake.lock` pull requests like everything else. A home directory is never trusted, so the service cannot start in `~` |
 | 2026-12-08 | Skills live in `.agents/skills/`, with symlinks in `.claude/skills/` | The SKILL.md format is shared across agents, but each tool looks in its own folder. Claude Code follows the symlink (tested) |
+| 2026-12-10 | Tailscale set up through its API: policy, federated identity, one-time install key | The default allow-all rule would have given CI runners access to every device; CI now reaches only SSH on `tag:server`, with policy tests |
+| 2026-12-10 | cuttlefish joins the tailnet on first boot with a one-time key (`authKeyFile`) | No console login after the install |
