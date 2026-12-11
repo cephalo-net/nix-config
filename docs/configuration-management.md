@@ -109,7 +109,7 @@ The repository is public, so anyone can read it: the code, its issues, and the p
 | Merge queue | Build concurrency 1, squash. Required checks: `check`, `trial` | Trials run one at a time, in order. Each trial tests the commit that becomes `main` |
 | Owner | A free GitHub organization (`cephalo-net`) | Merge queues need an organization-owned repository |
 | Auto-merge | Enabled | On for every pull request through the `open-pr` skill. Auto-merge turned on by the github-actions bot does not join the queue |
-| Secrets | sops-encrypted files only. No plaintext values | Encrypted values are safe to publish |
+| Secrets | None in the repository. How services get secrets is the secret layer, designed separately | The repository is public |
 
 `scripts/github-setup.sh` applies these settings, except issue creation, which has no API.
 
